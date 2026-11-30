@@ -340,17 +340,56 @@ export default function DashboardPage() {
 
   const myCallerStats = useMemo(() => {
     const callerName = myCallerData.name;
+    const now = new Date();
+    const todayLocal = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+
     const calls = ownerAllCalls.filter(
       (c) => c.callerName && c.callerName.toLowerCase().includes(callerName.toLowerCase())
     );
+    const todayCalls = calls.filter(
+      (c) => !c.callDate || c.callDate === todayLocal
+    );
     const totalSec = calls.reduce((acc, c) => acc + parseCallDurationSec(c), 0);
+
+    const myLeads = leads.filter(
+      (l) => !l.assignedCaller || l.assignedCaller.toLowerCase().includes(callerName.toLowerCase())
+    );
+    const interestedLeads = myLeads.filter(
+      (l) =>
+        l.status === "Interested" ||
+        l.stage === "Interested" ||
+        l.stage === "Counselling Scheduled" ||
+        l.stage === "Campus Visited" ||
+        l.stage === "Fee Discussion"
+    ).length;
+    const admissionsWon = myLeads.filter(
+      (l) =>
+        (l.status as string) === "Enrolled" ||
+        l.status === "Admitted" ||
+        l.stage === "Admitted" ||
+        (l.stage as string) === "Joined / Enrolled" ||
+        (l.stage as string) === "Joined"
+    ).length;
+
+    const dailyTarget = myCallerData.dailyTarget || 60;
+    const callsCompletedToday = todayCalls.length;
+    const progressPct = Math.min(100, Math.round((callsCompletedToday / dailyTarget) * 1000) / 10);
+    const remainingToTarget = Math.max(0, dailyTarget - callsCompletedToday);
+
     return {
       totalCalls: calls.length,
+      callsCompletedToday,
+      dailyTarget,
+      progressPct,
+      remainingToTarget,
       attended: calls.filter((c) => isAttendedCall(c)).length,
       totalSec,
       formattedMinutes: formatSpokenMinutes(totalSec),
+      assignedLeads: myLeads.length,
+      interestedLeads,
+      admissionsWon,
     };
-  }, [ownerAllCalls, myCallerData]);
+  }, [ownerAllCalls, myCallerData, leads]);
 
   return (
     <div className="space-y-6 pb-12">
@@ -924,24 +963,26 @@ export default function DashboardPage() {
               <div className="flex items-center gap-2">
                 <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-[#D5A52B] text-[#142B52] flex items-center gap-1">
                   <Flame className="w-3.5 h-3.5" />
-                  Today's Target Streak (96.6%)
+                  Today&apos;s Target Streak ({myCallerStats.progressPct}%)
                 </span>
                 <span className="text-xs font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded">
-                  2 calls to unlock ₹500 Daily Bonus!
+                  {myCallerStats.remainingToTarget === 0
+                    ? "Daily Target Achieved! 🎉"
+                    : `${myCallerStats.remainingToTarget} calls to reach daily goal`}
                 </span>
               </div>
               <h3 className="text-lg font-bold text-slate-900">
-                {myCallerData.name}&apos;s Daily Calling Progress: {myCallerData.callsCompleted} / {myCallerData.dailyTarget} Calls Completed
+                {myCallerData.name}&apos;s Daily Calling Progress: {myCallerStats.callsCompletedToday} / {myCallerStats.dailyTarget} Calls Completed
               </h3>
             </div>
 
             <div className="w-full sm:w-72 space-y-1">
               <div className="flex justify-between text-xs font-semibold text-slate-600">
-                <span>Progress: 96.6%</span>
-                <span>Goal: 60 Dials</span>
+                <span>Progress: {myCallerStats.progressPct}%</span>
+                <span>Goal: {myCallerStats.dailyTarget} Dials</span>
               </div>
               <div className="w-full bg-slate-100 h-3 rounded-full overflow-hidden">
-                <div className="bg-[#142B52] h-full rounded-full" style={{ width: "96.6%" }} />
+                <div className="bg-[#142B52] h-full rounded-full transition-all duration-300" style={{ width: `${myCallerStats.progressPct}%` }} />
               </div>
             </div>
           </div>
@@ -950,7 +991,7 @@ export default function DashboardPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
             <KPICard
               title="My Assigned Leads"
-              value={myCallerData.assignedLeads}
+              value={myCallerStats.assignedLeads}
               subtext="Under active communication"
               icon={Users}
               iconColor="text-[#142B52]"
@@ -958,8 +999,8 @@ export default function DashboardPage() {
             />
             <KPICard
               title="Calls Completed Today"
-              value={`${myCallerData.callsCompleted} / ${myCallerData.dailyTarget}`}
-              subtext="Target almost achieved!"
+              value={`${myCallerStats.callsCompletedToday} / ${myCallerStats.dailyTarget}`}
+              subtext={`${myCallerStats.attended} attended today`}
               icon={PhoneCall}
               iconColor="text-emerald-600"
               iconBg="bg-emerald-50"
@@ -974,7 +1015,7 @@ export default function DashboardPage() {
             />
             <KPICard
               title="My Interested Leads"
-              value={myCallerData.interestedLeads}
+              value={myCallerStats.interestedLeads}
               subtext="High intent students"
               icon={HeartHandshake}
               iconColor="text-indigo-600"
@@ -982,8 +1023,8 @@ export default function DashboardPage() {
             />
             <KPICard
               title="My Admissions Won"
-              value={myCallerData.admissionsGenerated}
-              subtext="Rank #1 in Team 🏆"
+              value={myCallerStats.admissionsWon}
+              subtext="Enrolled students"
               icon={Award}
               iconColor="text-[#D5A52B]"
               iconBg="bg-[#FAF1D6]"
