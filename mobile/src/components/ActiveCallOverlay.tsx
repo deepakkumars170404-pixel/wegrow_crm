@@ -35,12 +35,20 @@ import {
   X,
   Delete,
   Sparkles,
+  FileText,
 } from "lucide-react-native";
 import { TelephonyService, NativeCallStateEvent } from "../services/telephony";
 import { StorageService } from "../services/storage";
 import { Lead, StaffMember } from "../types";
 
 interface ActiveCallOverlayProps {
+  isFormOpen?: boolean;
+  onOpenInquiryForm?: (callData: {
+    phoneNumber: string;
+    studentName: string;
+    durationSeconds: number;
+    lead: Lead | null;
+  }) => void;
   onCallEnded: (callData: {
     phoneNumber: string;
     studentName: string;
@@ -49,7 +57,11 @@ interface ActiveCallOverlayProps {
   }) => void;
 }
 
-export const ActiveCallOverlay: React.FC<ActiveCallOverlayProps> = ({ onCallEnded }) => {
+export const ActiveCallOverlay: React.FC<ActiveCallOverlayProps> = ({
+  isFormOpen = false,
+  onOpenInquiryForm,
+  onCallEnded,
+}) => {
   const [callState, setCallState] = useState<string>("IDLE");
   const [phoneNumber, setPhoneNumber] = useState<string>("");
   const [contactName, setContactName] = useState<string>("");
@@ -267,6 +279,41 @@ export const ActiveCallOverlay: React.FC<ActiveCallOverlayProps> = ({ onCallEnde
     return () => sub.remove();
   }, [callState, contactName, matchedLead, hasHeldCall, heldCallBackup]);
 
+  // Sync active native call on cold-start or when app resumes (prevents missed incoming call UI)
+  const syncNativeCallState = async () => {
+    try {
+      const event = await TelephonyService.getCurrentCallState();
+      if (!event || !event.state || event.state === "IDLE" || event.state === "DISCONNECTED") {
+        return;
+      }
+      const phone = event.phoneNumber || currentPhoneNumberRef.current;
+      if (phone) {
+        currentPhoneNumberRef.current = phone;
+        setPhoneNumber(phone);
+        lookupLead(phone);
+      }
+      if (event.contactName) setContactName(event.contactName);
+      if (event.isIncoming !== undefined) setIsIncoming(event.isIncoming);
+      if (event.isSpeaker !== undefined) setIsSpeaker(event.isSpeaker);
+      if (event.isMuted !== undefined) setIsMuted(event.isMuted);
+      if (event.state === "ACTIVE") {
+        if (!activeCallStartRef.current) {
+          activeCallStartRef.current = Date.now() - (event.durationSeconds || 0) * 1000;
+        }
+        setLiveDurationSec(event.durationSeconds || 1);
+        setCallState("ACTIVE");
+      } else if (event.state === "RINGING" || event.state === "DIALING" || event.state === "CONNECTING") {
+        setCallState("RINGING");
+      } else if (event.state === "HOLDING") {
+        setCallState("HOLDING");
+      }
+    } catch {}
+  };
+
+  useEffect(() => {
+    syncNativeCallState();
+  }, []);
+
   // Failsafe auto-dismiss overlay if Wegrow is NOT default dialer and user switches back to app
   useEffect(() => {
     const handleAppState = async (nextState: AppStateStatus) => {
@@ -274,6 +321,8 @@ export const ActiveCallOverlay: React.FC<ActiveCallOverlayProps> = ({ onCallEnde
         const isDef = await TelephonyService.checkIsDefaultDialer();
         if (!isDef && (callState === "DIALING" || callState === "RINGING")) {
           forceEndCall();
+        } else if (isDef && callState === "IDLE") {
+          syncNativeCallState();
         }
       }
     };
@@ -458,7 +507,7 @@ export const ActiveCallOverlay: React.FC<ActiveCallOverlayProps> = ({ onCallEnde
     callState === "HOLDING" ||
     callState === "CONNECTING";
 
-  if (!isVisible) return null;
+  if (!isVisible || isFormOpen) return null;
 
   const displayName =
     contactName ||
@@ -764,6 +813,43 @@ export const ActiveCallOverlay: React.FC<ActiveCallOverlayProps> = ({ onCallEnde
                   </Text>
                 </TouchableOpacity>
               </View>
+
+              {/* Quick Open Inquiry Form Button (fill details while talking!) */}
+              {onOpenInquiryForm && (
+                <TouchableOpacity
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 8,
+                    backgroundColor: "#EFF6FF",
+                    borderWidth: 1,
+                    borderColor: "#BFDBFE",
+                    paddingVertical: 12,
+                    borderRadius: 16,
+                    marginBottom: 10,
+                  }}
+                  onPress={() => {
+                    const currentPhone = phoneNumber || currentPhoneNumberRef.current;
+                    const resolvedName = contactName || matchedLead?.studentName || "Student Enquiry";
+                    const currentSecs = activeCallStartRef.current
+                      ? Math.max(1, Math.round((Date.now() - activeCallStartRef.current) / 1000))
+                      : liveDurationSec;
+                    onOpenInquiryForm({
+                      phoneNumber: currentPhone,
+                      studentName: resolvedName,
+                      durationSeconds: currentSecs,
+                      lead: matchedLead,
+                    });
+                  }}
+                  activeOpacity={0.8}
+                >
+                  <FileText size={18} color="#1D4ED8" strokeWidth={2.4} />
+                  <Text style={{ fontSize: 14, fontWeight: "800", color: "#1D4ED8" }}>
+                    Open Student Inquiry Form
+                  </Text>
+                </TouchableOpacity>
+              )}
 
               {/* Sleek Crimson End Call Button */}
               <TouchableOpacity

@@ -22,13 +22,14 @@ export default function App() {
   const [modalDuration, setModalDuration] = useState<number>(0);
   const [isModalVisible, setIsModalVisible] = useState<boolean>(false);
   const [activeStaff, setActiveStaff] = useState<StaffMember>("MuthuSelvi");
+  const savedDuringCallRef = React.useRef<boolean>(false);
 
   // Auto-sync any offline pending calls whenever app opens
   useEffect(() => {
     ApiService.syncPendingCalls().catch(() => {});
   }, []);
 
-  const handleCallEnded = (callData: {
+  const buildCallModalLead = (callData: {
     phoneNumber: string;
     studentName: string;
     durationSeconds: number;
@@ -55,6 +56,29 @@ export default function App() {
     setIsModalVisible(true);
   };
 
+  const handleOpenFormDuringCall = (callData: {
+    phoneNumber: string;
+    studentName: string;
+    durationSeconds: number;
+    lead: Lead | null;
+  }) => {
+    savedDuringCallRef.current = false;
+    buildCallModalLead(callData);
+  };
+
+  const handleCallEnded = (callData: {
+    phoneNumber: string;
+    studentName: string;
+    durationSeconds: number;
+    lead: Lead | null;
+  }) => {
+    if (savedDuringCallRef.current) {
+      savedDuringCallRef.current = false;
+      return;
+    }
+    buildCallModalLead(callData);
+  };
+
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar style="dark" backgroundColor="#FFFFFF" />
@@ -76,9 +100,13 @@ export default function App() {
       </View>
 
       {/* Global In-Call / Incoming Call Full-Screen UI */}
-      <ActiveCallOverlay onCallEnded={handleCallEnded} />
+      <ActiveCallOverlay
+        isFormOpen={isModalVisible}
+        onOpenInquiryForm={handleOpenFormDuringCall}
+        onCallEnded={handleCallEnded}
+      />
 
-      {/* Global Post-Call Disposition Modal (Opens after any call ends) */}
+      {/* Global Post-Call Disposition Modal (Opens after any call ends or via in-call button) */}
       {modalLead && (
         <CallModal
           visible={isModalVisible}
@@ -89,6 +117,7 @@ export default function App() {
             setModalLead(null);
           }}
           onSaveSuccess={() => {
+            savedDuringCallRef.current = true;
             setIsModalVisible(false);
             setModalLead(null);
           }}

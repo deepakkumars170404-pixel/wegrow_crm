@@ -1035,35 +1035,6 @@ export default function DashboardPage() {
                       <div className="mt-2 pt-2 border-t border-slate-200/60 flex items-center justify-between text-[10px]">
                         <span className="text-slate-500">Follow-up: {lead.nextFollowUpTime || "11:30 AM"}</span>
                         <div className="flex items-center gap-1.5">
-                          {(isCallConnected || callPhase === "ringing" || callPhase === "connected") && (activeCallLead?.id === lead.id || (activePhoneNumber && activePhoneNumber.endsWith(lead.phone.replace(/\D/g, "").slice(-10)))) ? (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                endCallSession();
-                              }}
-                              className="px-2.5 py-0.5 bg-rose-600 hover:bg-rose-700 text-white rounded font-bold flex items-center gap-1 shadow-xs transition-all cursor-pointer animate-pulse"
-                              title="Hangup Call"
-                            >
-                              <PhoneOff className="w-3 h-3" />
-                              <span>Cut ({crmCallDuration > 0 ? formatTimer(crmCallDuration) : "Ring"})</span>
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setDialerLead(lead);
-                                setActiveCallLead(lead);
-                                initiateCall(lead);
-                              }}
-                              className="px-2.5 py-0.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded font-bold flex items-center gap-1 shadow-xs transition-all cursor-pointer"
-                              title="Call Student"
-                            >
-                              <Phone className="w-3 h-3" />
-                              <span>Call</span>
-                            </button>
-                          )}
                           <Link
                             href={`/leads/${lead.id}`}
                             className="px-2 py-0.5 bg-white border border-slate-200 rounded text-slate-700 font-semibold hover:bg-slate-50"
@@ -1183,38 +1154,13 @@ export default function DashboardPage() {
 
                     {/* Quick 1-Tap Actions: Call Student & WhatsApp */}
                     <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                      {(isCallConnected || callPhase === "ringing" || callPhase === "connected") ? (
-                        <button
-                          type="button"
-                          onClick={endCallSession}
-                          className="flex-1 py-3 px-4 bg-rose-600 hover:bg-rose-700 active:scale-95 text-white rounded-xl text-xs font-black shadow-lg shadow-rose-600/30 flex items-center justify-center gap-2 transition-all cursor-pointer animate-pulse"
-                        >
-                          <PhoneOff className="w-4 h-4" />
-                          <span>🔴 Cut Call (Hangup) • {crmCallDuration > 0 ? formatTimer(crmCallDuration) : "Ringing..."}</span>
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (dialerLead) {
-                              setActiveCallLead(dialerLead);
-                              initiateCall(dialerLead);
-                            }
-                          }}
-                          className="flex-1 py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white rounded-xl text-xs font-bold shadow-md shadow-emerald-600/25 flex items-center justify-center gap-2 transition-all cursor-pointer"
-                        >
-                          <Phone className="w-4 h-4" />
-                          <span>📞 Call Student (+91 {dialerLead.phone.replace(/\D/g, "").slice(-10)})</span>
-                        </button>
-                      )}
-
                       <a
                         href={`https://wa.me/91${dialerLead.phone.replace(/\D/g, "").slice(-10)}?text=${encodeURIComponent(
                           `Hello ${dialerLead.studentName}, this is Wegrow Academy following up regarding your inquiry for ${dialerLead.courseInterested}.`
                         )}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="py-2.5 px-4 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold shadow-xs flex items-center justify-center gap-2 transition-all cursor-pointer"
+                        className="flex-1 py-2.5 px-4 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold shadow-xs flex items-center justify-center gap-2 transition-all cursor-pointer"
                       >
                         <MessageSquare className="w-4 h-4 text-emerald-400" />
                         <span>WhatsApp</span>
