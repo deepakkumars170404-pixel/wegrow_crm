@@ -713,7 +713,7 @@ export default function LeadDetailPage() {
                 <div className="grid grid-cols-2 gap-2 text-center">
                   <div className="bg-slate-50 p-2.5 rounded-lg border border-slate-100">
                     <span className="text-base font-bold text-slate-900 block font-mono">
-                      {lead.callHistory?.length || 2}
+                      {lead.callHistory?.length || 0}
                     </span>
                     <span className="text-[10px] text-slate-400">Calls Logged</span>
                   </div>
