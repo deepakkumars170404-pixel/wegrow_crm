@@ -5,13 +5,14 @@ const { WegrowTelephony } = NativeModules;
 const telephonyEmitter = WegrowTelephony ? new NativeEventEmitter(WegrowTelephony) : null;
 
 export interface NativeCallStateEvent {
-  state: "DIALING" | "RINGING" | "CONNECTING" | "ACTIVE" | "DISCONNECTED" | "HOLDING" | "UNKNOWN";
+  state: "DIALING" | "RINGING" | "CONNECTING" | "ACTIVE" | "DISCONNECTED" | "HOLDING" | "UNKNOWN" | "IDLE";
   rawState?: number;
   phoneNumber?: string;
   contactName?: string;
   isIncoming?: boolean;
   durationSeconds?: number;
   activeTimeMs?: number;
+  endTimeMs?: number;
   isAttended?: boolean;
   isSpeaker?: boolean;
   isMuted?: boolean;
@@ -50,6 +51,14 @@ export const TelephonyService = {
       }
     }
     return null;
+  },
+
+  async clearEndedCallState(): Promise<void> {
+    if (Platform.OS === "android" && WegrowTelephony?.clearEndedCallState) {
+      try {
+        await WegrowTelephony.clearEndedCallState();
+      } catch {}
+    }
   },
 
   async dialViaSIM(phoneNumber: string, studentName?: string): Promise<{ success: boolean; error?: string }> {

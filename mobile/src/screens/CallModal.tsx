@@ -118,6 +118,7 @@ export const CallModal: React.FC<CallModalProps> = ({
   // Check if this student is already registered with an existing profile
   const isExistingStudent = Boolean(
     lead &&
+    !lead.id.startsWith("inq-") &&
     lead.studentName &&
     !lead.studentName.startsWith("Direct Dial") &&
     !lead.studentName.startsWith("Inquiry Student") &&

@@ -91,6 +91,22 @@ export const ActiveCallOverlay: React.FC<ActiveCallOverlayProps> = ({
   const waveAnim2 = useRef(new Animated.Value(0)).current;
   const activeCallStartRef = useRef<number | null>(null);
   const currentPhoneNumberRef = useRef<string>("");
+  const contactNameRef = useRef<string>("");
+  const matchedLeadRef = useRef<Lead | null>(null);
+  const callStateRef = useRef<string>("IDLE");
+  const lastHandledEndKeyRef = useRef<string>("");
+
+  useEffect(() => {
+    contactNameRef.current = contactName;
+  }, [contactName]);
+
+  useEffect(() => {
+    matchedLeadRef.current = matchedLead;
+  }, [matchedLead]);
+
+  useEffect(() => {
+    callStateRef.current = callState;
+  }, [callState]);
 
   // Swipe gesture for incoming call: left = decline, right = answer
   const swipePan = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
@@ -255,8 +271,9 @@ export const ActiveCallOverlay: React.FC<ActiveCallOverlayProps> = ({
           ? Math.max(1, Math.round((Date.now() - activeCallStartRef.current) / 1000))
           : event.durationSeconds || 0;
 
-        const resolvedName = contactName || matchedLead?.studentName || "Student Enquiry";
+        const resolvedName = contactNameRef.current || matchedLeadRef.current?.studentName || "Student Enquiry";
         const currentPhone = phone || currentPhoneNumberRef.current;
+        const endKey = `${currentPhone}_${event.endTimeMs || Math.floor(Date.now() / 3000)}`;
 
         setCallState("IDLE");
         activeCallStartRef.current = null;
@@ -265,28 +282,53 @@ export const ActiveCallOverlay: React.FC<ActiveCallOverlayProps> = ({
         setHasHeldCall(false);
         setIsConference(false);
 
-        if (currentPhone) {
+        if (currentPhone && lastHandledEndKeyRef.current !== endKey) {
+          lastHandledEndKeyRef.current = endKey;
+          TelephonyService.clearEndedCallState().catch(() => {});
           onCallEnded({
             phoneNumber: currentPhone,
             studentName: resolvedName,
             durationSeconds: finalSecs,
-            lead: matchedLead,
+            lead: matchedLeadRef.current,
           });
         }
       }
     });
 
     return () => sub.remove();
-  }, [callState, contactName, matchedLead, hasHeldCall, heldCallBackup]);
+  }, [hasHeldCall, heldCallBackup, onCallEnded]);
 
-  // Sync active native call on cold-start or when app resumes (prevents missed incoming call UI)
+  // Sync active or just-ended native call on cold-start or when app resumes
   const syncNativeCallState = async () => {
     try {
       const event = await TelephonyService.getCurrentCallState();
-      if (!event || !event.state || event.state === "IDLE" || event.state === "DISCONNECTED") {
+      if (!event || !event.state || event.state === "IDLE") {
         return;
       }
       const phone = event.phoneNumber || currentPhoneNumberRef.current;
+
+      if (event.state === "DISCONNECTED") {
+        const endTs = event.endTimeMs || 0;
+        const isRecent = !endTs || Date.now() - endTs < 120000;
+        if (phone && isRecent) {
+          const endKey = `${phone}_${endTs || Math.floor(Date.now() / 3000)}`;
+          if (lastHandledEndKeyRef.current !== endKey) {
+            lastHandledEndKeyRef.current = endKey;
+            await TelephonyService.clearEndedCallState();
+            const leads = await StorageService.getCachedLeads();
+            const clean10 = phone.replace(/\D/g, "").slice(-10);
+            const found = leads.find((l) => l.phone.replace(/\D/g, "").slice(-10) === clean10) || null;
+            onCallEnded({
+              phoneNumber: phone,
+              studentName: event.contactName || found?.studentName || "Student Enquiry",
+              durationSeconds: event.durationSeconds || 0,
+              lead: found,
+            });
+          }
+        }
+        return;
+      }
+
       if (phone) {
         currentPhoneNumberRef.current = phone;
         setPhoneNumber(phone);
@@ -319,9 +361,9 @@ export const ActiveCallOverlay: React.FC<ActiveCallOverlayProps> = ({
     const handleAppState = async (nextState: AppStateStatus) => {
       if (nextState === "active") {
         const isDef = await TelephonyService.checkIsDefaultDialer();
-        if (!isDef && (callState === "DIALING" || callState === "RINGING")) {
+        if (!isDef && (callStateRef.current === "DIALING" || callStateRef.current === "RINGING")) {
           forceEndCall();
-        } else if (isDef && callState === "IDLE") {
+        } else if (isDef && callStateRef.current === "IDLE") {
           syncNativeCallState();
         }
       }

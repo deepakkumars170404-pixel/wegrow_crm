@@ -98,6 +98,7 @@ class WegrowTelephonyModule(private val reactContext: ReactApplicationContext) :
                 putBoolean("isIncoming", WegrowInCallService.isIncomingCall)
                 putInt("durationSeconds", durSecs)
                 putDouble("activeTimeMs", activeTime.toDouble())
+                putDouble("endTimeMs", WegrowInCallService.callEndTimeMs.toDouble())
                 putBoolean("isAttended", activeTime > 0L)
                 putBoolean("isSpeaker", WegrowInCallService.isSpeakerOn)
                 putBoolean("isMuted", WegrowInCallService.isMuted)
@@ -105,6 +106,22 @@ class WegrowTelephonyModule(private val reactContext: ReactApplicationContext) :
             promise.resolve(map)
         } catch (e: Exception) {
             promise.reject("CALL_STATE_ERROR", e.message)
+        }
+    }
+
+    @ReactMethod
+    fun clearEndedCallState(promise: Promise) {
+        try {
+            if (WegrowInCallService.currentState == "DISCONNECTED") {
+                WegrowInCallService.currentState = "IDLE"
+                WegrowInCallService.currentPhoneNumber = ""
+                WegrowInCallService.contactName = ""
+                WegrowInCallService.callActiveTimeMs = 0L
+                WegrowInCallService.callEndTimeMs = 0L
+            }
+            promise.resolve(true)
+        } catch (e: Exception) {
+            promise.resolve(false)
         }
     }
 

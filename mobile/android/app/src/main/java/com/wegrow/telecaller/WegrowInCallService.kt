@@ -432,6 +432,7 @@ class WegrowInCallService : InCallService() {
                     callEndTimeMs = System.currentTimeMillis()
                     cancelNotification()
                     notifyUpdate("DISCONNECTED", state)
+                    launchPostCallFormUI()
                     if (currentCall == c) {
                         currentCall = null
                     }
@@ -470,6 +471,7 @@ class WegrowInCallService : InCallService() {
                 if (currentState != "DISCONNECTED") {
                     callEndTimeMs = System.currentTimeMillis()
                     notifyUpdate("DISCONNECTED", Call.STATE_DISCONNECTED)
+                    launchPostCallFormUI()
                 }
                 currentCall = null
             }
@@ -502,6 +504,23 @@ class WegrowInCallService : InCallService() {
             startActivity(launchIntent)
         } catch (e: Exception) {
             Log.e(TAG, "Failed to launch MainActivity on call", e)
+        }
+    }
+
+    private fun launchPostCallFormUI() {
+        if (currentPhoneNumber.isBlank()) return
+        try {
+            val launchIntent = Intent(this, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP
+                putExtra("call_action", "POST_CALL_FORM")
+                putExtra("phone_number", currentPhoneNumber)
+                putExtra("contact_name", contactName)
+            }
+            startActivity(launchIntent)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to launch MainActivity for post-call form", e)
         }
     }
 
