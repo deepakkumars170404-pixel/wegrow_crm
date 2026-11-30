@@ -12,6 +12,8 @@ import android.provider.ContactsContract
 import android.telecom.Call
 import android.telecom.CallAudioState
 import android.telecom.InCallService
+import android.telecom.PhoneAccountHandle
+import android.telecom.TelecomManager
 import android.telecom.VideoProfile
 import android.util.Log
 import androidx.core.app.NotificationCompat
@@ -348,10 +350,40 @@ class WegrowInCallService : InCallService() {
                 handleStateChange(c, state)
             }
         })
+
+        // If Dual-SIM "Ask every time" put the call into SELECT_PHONE_ACCOUNT, auto-select SIM immediately
+        resolvePhoneAccountIfNeeded(call)
+    }
+
+    private fun resolvePhoneAccountIfNeeded(call: Call) {
+        if (call.state != Call.STATE_SELECT_PHONE_ACCOUNT) return
+        try {
+            val telecomManager = getSystemService(Context.TELECOM_SERVICE) as? TelecomManager
+            val defaultAccount = telecomManager?.getDefaultOutgoingPhoneAccount("tel")
+            if (defaultAccount != null) {
+                call.phoneAccountSelected(defaultAccount, false)
+                return
+            }
+            @Suppress("DEPRECATION")
+            val availableAccounts = call.details?.intentExtras?.getParcelableArrayList<PhoneAccountHandle>(
+                Call.AVAILABLE_PHONE_ACCOUNTS
+            )
+            val chosen = availableAccounts?.firstOrNull()
+                ?: telecomManager?.callCapablePhoneAccounts?.firstOrNull()
+            if (chosen != null) {
+                Log.i(TAG, "Auto-selecting PhoneAccount for call: ${chosen.id}")
+                call.phoneAccountSelected(chosen, false)
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to auto-select PhoneAccount", e)
+        }
     }
 
     private fun handleStateChange(c: Call, state: Int) {
         when (state) {
+            Call.STATE_SELECT_PHONE_ACCOUNT -> {
+                resolvePhoneAccountIfNeeded(c)
+            }
             Call.STATE_ACTIVE -> {
                 // Remote party answered! Talk timer starts now!
                 if (callActiveTimeMs == 0L) {

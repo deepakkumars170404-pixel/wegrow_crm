@@ -135,6 +135,17 @@ class WegrowTelephonyModule(private val reactContext: ReactApplicationContext) :
 
                 val extras = Bundle().apply {
                     putBoolean(TelecomManager.EXTRA_START_CALL_WITH_SPEAKERPHONE, false)
+                    if (telecomManager != null) {
+                        val targetAccount = try {
+                            telecomManager.getDefaultOutgoingPhoneAccount("tel")
+                                ?: telecomManager.callCapablePhoneAccounts.firstOrNull()
+                        } catch (e: Exception) {
+                            null
+                        }
+                        if (targetAccount != null) {
+                            putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, targetAccount)
+                        }
+                    }
                 }
 
                 var placed = false
